@@ -48,6 +48,10 @@ get_thread_name(char name[32]) {
   }
 }
 
+/* Bootstrap socksrv.elf from a sandboxed context. Pid -1 means the calling
+ * process. Caps, prison and root/jail dirs are saved, replaced with
+ * unrestricted values for the spawn, then restored, along with the original
+ * thread name. */
 int
 main(void) {
   char thread_name[32];

@@ -57,6 +57,10 @@ along with this program; see the file COPYING. If not, see
 
 static const char *SceSpZeroConf = "/system/vsh/app/NPXS40112/eboot.bin";
 
+/* Map the ELF into the target process through ptrace. Segments and RELATIVE
+ * relocations are staged in a local mirror and copied in with a single
+ * pt_copyin; only executable segments are protected via kernel_mprotect,
+ * the rest via pt_mprotect. Returns the relocated entry point. */
 intptr_t
 elfldr_load(pid_t pid, const uint8_t *elf) {
   const Elf64_Ehdr *ehdr = (const Elf64_Ehdr *)elf;
@@ -189,6 +193,10 @@ elfldr_load(pid_t pid, const uint8_t *elf) {
   return ctx.base_addr + ehdr->e_entry - ctx.min_vaddr;
 }
 
+/* Build the argument block handed to the payload in rdi. Two IPv6 UDP
+ * sockets are made to share kernel pktopts (kernel_overlap_sockets), and a
+ * pipe is added, giving the payload a kernel read/write primitive; the
+ * block also carries the kernel data base and a getpid() address. */
 intptr_t
 elfldr_payload_args(pid_t pid) {
   int victim_sock;
@@ -350,6 +358,10 @@ elfldr_raise_privileges(pid_t pid) {
   return 0;
 }
 
+/* Run the ELF inside an already attached process. Credentials, root and
+ * jail dirs are raised for the injection, stdio is redirected, execution
+ * is pointed at the ELF entry, then everything saved up front is restored
+ * before detaching. On any failure the target is killed. */
 int
 elfldr_exec(pid_t pid, int stdio, const uint8_t *elf) {
   uint8_t caps[16];
@@ -433,6 +445,9 @@ elfldr_exec(pid_t pid, int stdio, const uint8_t *elf) {
   return error;
 }
 
+/* Patch the libc heap size of the target via sceProcParam -> sceLibcParam
+ * (offsets 56, 16). For -1 (unlimited) the value at libc param +72 is also
+ * copied to +32. Must run before the target's libc initializes its heap. */
 int
 elfldr_set_heap_size(pid_t pid, ssize_t size) {
   intptr_t sceLibcHeapSize;
@@ -575,6 +590,9 @@ typedef struct {
   volatile int go;
 } spawn_ctx_t;
 
+/* Entry of the rfork_thread child. Wait for the parent to arm its kevent,
+ * drop the process budget, open the deci stdio devices, request tracing and
+ * exec a system eboot, which the parent then takes over at exec time. */
 static int __attribute__((force_align_arg_pointer))
 elfldr_rfork_entry(void *arg) {
   spawn_ctx_t *ctx = (spawn_ctx_t *)arg;
@@ -611,6 +629,10 @@ elfldr_rfork_entry(void *arg) {
   return -1;
 }
 
+/* Spawn a ptrace-controlled process. The rfork child execs a system eboot;
+ * once the exec event fires we break at fixed instruction offsets in libkernel
+ * and the eboot entry (firmware dependent, changed at 0x14000000) to set
+ * heap size, name and environ before injecting the ELF. */
 pid_t
 elfldr_spawn(const char *cwd, int stdio, char *const argv[],
              char *const envp[], const uint8_t *elf, size_t payload_size) {

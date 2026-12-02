@@ -33,6 +33,9 @@ typedef union mem_header {
   } info;
 } mem_header_t;
 
+/* Allocate with a page-aligned anonymous mmap instead of malloc. A header
+ * before the returned pointer records the mapping and requested sizes so
+ * mem_free can munmap and mem_realloc can copy the right length. */
 void *
 mem_alloc(size_t size) {
   long page_size = sysconf(_SC_PAGESIZE);

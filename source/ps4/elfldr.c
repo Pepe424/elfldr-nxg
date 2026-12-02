@@ -571,6 +571,10 @@ typedef struct {
   volatile int go;
 } spawn_ctx_t;
 
+/* Child side of the spawn. Waits for the parent's go, so the exec cannot be
+ * missed, opens the deci devices as fds 0-2 (RFCFDG left an empty fd table),
+ * asks to be traced and execs a system app image, which the payload then
+ * replaces. */
 static int
 elfldr_rfork_entry(void *arg) {
   const char *SceSpZeroConf = "/system/vsh/app/NPXS21016/eboot.bin";
@@ -618,6 +622,9 @@ elfldr_rfork_entry(void *arg) {
 
 #define SPAWN_STAGE(pid, what) LOG_PRINTF("elfldr_spawn: pid %d: %s\n", pid, what)
 
+/* Sets the kernel flags (a qaflags bit and a byte before the target id) that
+ * keep a traced process traced through exec. Returns 1 if changed and needs
+ * restoring, 0 if already on. */
 static int
 elfldr_keep_trace_across_exec(void) {
   unsigned long valid_addr = KERNEL_ADDRESS_TARGETID - 7;
@@ -665,11 +672,8 @@ elfldr_drop_trace_across_exec(int raised) {
   }
 }
 
-/**
- * Leave with the child stopped and traced by us, right after its exec.
- * Returns 1 when the child kept its trace and stopped inside exec, 0 when the
- * kernel dropped the trace and it had to be attached while running.
- **/
+/* Takes hold of the exec'd child. Returns 0 if attached, 1 if the child is
+ * already stopped by its own trace (attach is refused then), -1 on error. */
 static int
 elfldr_stop_after_exec(pid_t pid) {
   int status;
@@ -698,12 +702,9 @@ elfldr_stop_after_exec(pid_t pid) {
   }
 }
 
-/**
- * Wait for the child to reach the breakpoint at its entry. A child that was
- * stopped inside exec cannot miss it, so that wait has no limit. A child that
- * had to be attached while running may already be past it, so that wait ends
- * after ten seconds with the child killed.
- **/
+/* Waits for the int3 at the entry point. A held child blocks in waitpid; one
+ * attached while running is polled for up to 10 s. Unrelated stops are
+ * passed back to the process. */
 static int
 elfldr_wait_stopped(pid_t pid, int held) {
   int waited_ms = 0;
@@ -754,6 +755,11 @@ elfldr_wait_stopped(pid_t pid, int held) {
   }
 }
 
+/* Starts the payload in a fresh process. The child (sharing our memory) is
+ * released only after the exec kevent is registered. Once stopped at exec,
+ * libraries are loaded to an int3 at entry+58 (before 14.02 we trigger the
+ * relocation ourselves, newer libkernel rejects a second call), then the ELF
+ * is loaded and run. */
 pid_t
 elfldr_spawn(const char *cwd, int stdio, char *const argv[],
              char *const envp[], const uint8_t *elf, size_t elf_size) {

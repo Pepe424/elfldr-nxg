@@ -15,13 +15,16 @@ You should have received a copy of the GNU General Public License
 along with this program; see the file COPYING. If not, see
 <http://www.gnu.org/licenses/>.  */
 
+#include <time.h>
 #include <sys/types.h>
 
 #include <arpa/inet.h>
+#include <fcntl.h>
 #include <net/if.h>
 #include <ifaddrs.h>
 #include <limits.h>
 #include <netinet/in.h>
+#include <poll.h>
 #include <pthread.h>
 #include <signal.h>
 #include <stdint.h>
@@ -442,6 +445,8 @@ recv_timeout(int fd, time_t seconds) {
 
 static pthread_mutex_t work_lock = PTHREAD_MUTEX_INITIALIZER;
 
+/* Connections run on separate threads, but fetching and spawning use
+ * process-wide state, so both go through work_lock one at a time. */
 static int
 locked_uri_get_content(const char *uri, uint8_t **buf, size_t *len) {
   int ret;
@@ -608,6 +613,25 @@ spawn_connection_thread(int fd) {
 }
 
 static int
+resumed_from_suspend(void) {
+  static time_t last_offset;
+  static int known;
+  struct timespec mono;
+  time_t offset;
+  int resumed;
+
+  if(clock_gettime(CLOCK_MONOTONIC, &mono)) {
+    return 0;
+  }
+  offset = time(0) - mono.tv_sec;
+  resumed = known && offset - last_offset > 5;
+  last_offset = offset;
+  known = 1;
+
+  return resumed;
+}
+
+static int
 serve_elfldr(uint16_t port) {
   struct sockaddr_in srvaddr;
   struct sockaddr_in cliaddr;
@@ -644,15 +668,46 @@ serve_elfldr(uint16_t port) {
     return -1;
   }
 
+  if(fcntl(srvfd, F_SETFL, fcntl(srvfd, F_GETFL, 0) | O_NONBLOCK) < 0) {
+    LOG_PERROR("fcntl");
+    close(srvfd);
+    return -1;
+  }
+
+  int stale = 0;
+
   while(1) {
+    struct pollfd pfd = { .fd = srvfd, .events = POLLIN };
+    int ready = poll(&pfd, 1, 1000);
+
+    if(!ready) {
+      stale = 0;
+    }
+    if(resumed_from_suspend()) {
+      LOG_PUTS("the system resumed, opening a new listener");
+      break;
+    }
+    if(ready > 0 && (pfd.revents & (POLLERR | POLLHUP | POLLNVAL))) {
+      LOG_PUTS("the listener was lost, opening a new one");
+      break;
+    }
+
     socklen = sizeof(cliaddr);
     if((connfd = accept(srvfd, (struct sockaddr *)&cliaddr, &socklen)) < 0) {
-      if(errno == EINTR || errno == ECONNABORTED) {
+      if(errno == EINTR || errno == ECONNABORTED || errno == EAGAIN
+         || errno == EWOULDBLOCK) {
+        if(ready != 0 && ++stale >= 5) {
+          LOG_PUTS("the listener went stale, opening a new one");
+          break;
+        }
         continue;
       }
       LOG_PERROR("accept");
       break;
     }
+
+    stale = 0;
+    fcntl(connfd, F_SETFL, fcntl(connfd, F_GETFL, 0) & ~O_NONBLOCK);
 
     if(spawn_connection_thread(connfd)) {
       LOG_PERROR("pthread_create");

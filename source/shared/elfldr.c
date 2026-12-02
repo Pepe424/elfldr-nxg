@@ -70,6 +70,9 @@ data_load(elfldr_ctx_t *ctx, const Elf64_Phdr *phdr) {
   return 0;
 }
 
+/* Validate an ELF image before it is mapped: header identity and sizes,
+ * and that every program and section header table and its file contents lie
+ * within elf_size without integer overflow. Needs a non-empty PT_LOAD. */
 int
 elfldr_sanity_check(const uint8_t *elf, size_t elf_size) {
   const Elf64_Ehdr *ehdr;
@@ -134,6 +137,9 @@ elfldr_sanity_check(const uint8_t *elf, size_t elf_size) {
   return 0;
 }
 
+/* Receive an ELF from a socket without knowing its size up front. Read the
+ * header and the phdr/shdr tables first, derive the file end from the
+ * furthest segment/section, grow the buffer and read the remainder. */
 int
 elfldr_read(int fd, uint8_t **elf, size_t *elf_size) {
   const Elf64_Phdr *phdr;
@@ -259,6 +265,9 @@ elfldr_read(int fd, uint8_t **elf, size_t *elf_size) {
   return 0;
 }
 
+/* Scan the kern.proc.all sysctl (mib 1.14.8) for a thread name, skipping
+ * ourselves. Reads kinfo_proc by raw offset (pid at 72, tdname at 447)
+ * since the layout is not exposed by the SDK headers; last match wins. */
 pid_t
 elfldr_find_pid(const char *name) {
   int mib[4] = { 1, 14, 8, 0 };

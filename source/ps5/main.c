@@ -30,6 +30,10 @@ INCASSET(bootstrap_elf, "build/ps5/objects/bootstrap.elf");
 
 static char *const bootstrap_argv[] = { "elfldr-bootstrap", 0 };
 
+/* Install or replace the elfldr bootstrap. If elfldr.elf already runs, spawn
+ * the bootstrap over it; otherwise attach to SceRedisServer with ptrace and
+ * run bootstrap.elf inside it. Our credentials are raised for the attach and
+ * restored afterwards. */
 int
 main() {
   pid_t mypid = getpid();

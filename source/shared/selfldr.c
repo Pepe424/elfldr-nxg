@@ -70,6 +70,9 @@ rdup(pid_t pid, int fd) {
   return err;
 }
 
+/* Entry of the rfork_thread child. Wait for the parent's go flag, drop the
+ * budget, take stdio from the parent via the rdup syscall (or the deci
+ * devices), write the SELF to a temp file and execve it. */
 static int __attribute__((force_align_arg_pointer))
 selfldr_rfork_entry(void *ctx) {
   self_spawn_args_t *args = (self_spawn_args_t *)ctx;
@@ -138,6 +141,9 @@ selfldr_rfork_entry(void *ctx) {
   return 0;
 }
 
+/* Spawn a SELF in a child sharing our memory (RFMEM). The kevent is armed
+ * before setting the go flag so the exec event cannot be missed; a child
+ * that exits before exec is treated as a failure. */
 pid_t
 selfldr_spawn(int stdio, char *const argv[], uint8_t *self, size_t self_size) {
   self_spawn_args_t args = { stdio, self, self_size, argv, 0 };
