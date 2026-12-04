@@ -30,6 +30,55 @@ INCASSET(bootstrap_elf, "build/ps5/objects/bootstrap.elf");
 
 static char *const bootstrap_argv[] = { "elfldr-bootstrap", 0 };
 
+/* ptrace syscalls only work in debug mode. Switch it on by setting the target
+ * id to 0x82 and the utoken, security and qa flag bits it checks, writing
+ * only the values that differ. */
+static int
+enable_debug_mode(void) {
+  uint8_t qa_flags[16];
+  uint32_t sec_flags;
+  uint8_t utok_flags;
+  uint8_t target_id;
+
+  if(kernel_get_targetid(&target_id)) {
+    return -1;
+  }
+  if(kernel_get_secflags(&sec_flags)) {
+    return -1;
+  }
+  if(kernel_get_utokflags(&utok_flags)) {
+    return -1;
+  }
+  if(kernel_get_qaflags(qa_flags)) {
+    return -1;
+  }
+
+  if(target_id != 0x82) {
+    if(kernel_set_targetid(0x82)) {
+      return -1;
+    }
+  }
+  if((utok_flags & 0x01) != 0x01) {
+    if(kernel_set_utokflags(utok_flags | 0x01)) {
+      return -1;
+    }
+  }
+  if((sec_flags & 0x14) != 0x14) {
+    if(kernel_set_secflags(sec_flags | 0x14)) {
+      return -1;
+    }
+  }
+  if((qa_flags[1] & 0x03) != 0x03 || (qa_flags[2] & 0x01) != 0x01) {
+    qa_flags[1] |= 0x03;
+    qa_flags[2] |= 0x01;
+    if(kernel_set_qaflags(qa_flags)) {
+      return -1;
+    }
+  }
+
+  return 0;
+}
+
 /* Install or replace the elfldr bootstrap. If elfldr.elf already runs, spawn
  * the bootstrap over it; otherwise attach to SceRedisServer with ptrace and
  * run bootstrap.elf inside it. Our credentials are raised for the attach and
@@ -37,7 +86,6 @@ static char *const bootstrap_argv[] = { "elfldr-bootstrap", 0 };
 int
 main() {
   pid_t mypid = getpid();
-  uint8_t qa_flags[16];
   uid_t uid = getuid();
   uint8_t caps[16];
   uint64_t authid;
@@ -55,16 +103,9 @@ main() {
     return -1;
   }
 
-  if(kernel_get_qaflags(qa_flags)) {
-    LOG_PUTS("kernel_get_qa_flags failed");
+  if(enable_debug_mode()) {
+    LOG_PUTS("enable_debug_mode failed");
     return -1;
-  }
-  if(!(qa_flags[1] & 0x03)) {
-    qa_flags[1] |= 0x03;
-    if(kernel_set_qaflags(qa_flags)) {
-      LOG_PUTS("kernel_set_qa_flags failed");
-      return -1;
-    }
   }
 
   if(elfldr_find_pid("elfldr.elf") > 0) {
