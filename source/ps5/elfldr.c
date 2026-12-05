@@ -193,6 +193,42 @@ elfldr_load(pid_t pid, const uint8_t *elf) {
   return ctx.base_addr + ehdr->e_entry - ctx.min_vaddr;
 }
 
+/* Keep the payload's pipe open after the payload is gone, the way
+ * kernel_overlap_sockets keeps its sockets: the payload points the pipe's
+ * buffer at other kernel memory, and the kernel frees whatever a closing
+ * pipe points at. The reference is only added when the file looks like the
+ * read end of a new pipe, so a different struct file layout is left alone. */
+static void
+elfldr_keep_pipe(pid_t pid, int fd) {
+  unsigned long filedesc;
+  unsigned long table;
+  unsigned long file;
+  unsigned short type = 0;
+  unsigned int flag = 0;
+  unsigned int count = 0;
+
+  if(!(filedesc = kernel_get_proc_filedesc(pid))) {
+    return;
+  }
+  if(kernel_copyout(filedesc, &table, sizeof(table))
+     || kernel_copyout(table + 8 + 0x30 * fd, &file, sizeof(file))) {
+    return;
+  }
+  if(kernel_copyout(file + 0x20, &type, sizeof(type))
+     || kernel_copyout(file + 0x24, &flag, sizeof(flag))
+     || kernel_copyout(file + 0x28, &count, sizeof(count))) {
+    return;
+  }
+  if(type != 3 || flag != 3 || count != 1) {
+    LOG_PRINTF("Leaving the payload pipe as it is (type %u, flag 0x%x, "
+               "count %u)\n", type, flag, count);
+    return;
+  }
+
+  count = 2;
+  kernel_copyin(&count, file + 0x28, sizeof(count));
+}
+
 /* Build the argument block handed to the payload in rdi. Two IPv6 UDP
  * sockets are made to share kernel pktopts (kernel_overlap_sockets), and a
  * pipe is added, giving the payload a kernel read/write primitive; the
@@ -255,6 +291,7 @@ elfldr_payload_args(pid_t pid) {
   }
   pipe0 = pt_getint(pid, buf);
   pipe1 = pt_getint(pid, buf + 4);
+  elfldr_keep_pipe(pid, pipe0);
 
   intptr_t args = buf;
   intptr_t rwpipe = buf + 0x100;
