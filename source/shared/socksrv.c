@@ -819,7 +819,7 @@ main(int argc, char *argv[]) {
   }
 
 #ifdef __ORBIS__
-  sp.sched_priority = sched_get_priority_max(SCHED_RR);
+  sp.sched_priority = sched_get_priority_min(SCHED_RR);
   if(sched_setscheduler(0, SCHED_RR, &sp)) {
     LOG_PERROR("sched_setscheduler");
   }
