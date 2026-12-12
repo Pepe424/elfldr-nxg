@@ -57,6 +57,8 @@ typedef struct self_spawn_args {
 } self_spawn_args_t;
 
 #define SELF_STACK_SIZE (16 * PAGE_SIZE)
+#define SELF_PT_SCE_VERSION 0x6FFFFF01
+#define SELF_VERSION_MAX 0x10000
 
 static int
 rdup(pid_t pid, int fd) {
@@ -209,21 +211,52 @@ selfldr_spawn(int stdio, char *const argv[], uint8_t *self, size_t self_size) {
   return pid;
 }
 
+static size_t
+selfldr_version_size(const uint8_t *self, size_t size) {
+  const self_head_t *head = (const self_head_t *)self;
+  size_t elf_at = sizeof(*head) + (size_t)head->num_entries * 0x20;
+  const Elf64_Ehdr *ehdr;
+  const Elf64_Phdr *phdr;
+
+  if(elf_at > size || size - elf_at < sizeof(*ehdr)) {
+    return 0;
+  }
+
+  ehdr = (const Elf64_Ehdr *)(self + elf_at);
+  if(ehdr->e_phentsize != sizeof(*phdr) || ehdr->e_phoff > size - elf_at
+     || (size - elf_at - ehdr->e_phoff) / sizeof(*phdr) < ehdr->e_phnum) {
+    return 0;
+  }
+
+  phdr = (const Elf64_Phdr *)(self + elf_at + ehdr->e_phoff);
+  for(int i = 0; i < ehdr->e_phnum; i++) {
+    if(phdr[i].p_type == SELF_PT_SCE_VERSION
+       && phdr[i].p_filesz <= SELF_VERSION_MAX) {
+      return (size_t)phdr[i].p_filesz;
+    }
+  }
+
+  return 0;
+}
+
 int
 selfldr_read(int fd, uint8_t **self, size_t *self_size) {
   self_head_t head;
+  size_t version;
   uint8_t *buf;
+  uint8_t *grown;
 
   if(recv(fd, &head, sizeof(head), MSG_PEEK | MSG_WAITALL) != sizeof(head)) {
     return -1;
   }
 
-  if(head.file_size < sizeof(head) || head.file_size > SIZE_MAX) {
+  if(head.file_size < sizeof(head)
+     || head.file_size > SIZE_MAX - SELF_VERSION_MAX) {
     errno = ENOEXEC;
     return -1;
   }
 #ifdef __PROSPERO__
-  if(head.magic != 0xEEF51454) {
+  if(head.magic != 0xEEF51454 && head.magic != 0x1D3D154F) {
 #else
   if(head.magic != 0x1D3D154F) {
 #endif
@@ -240,8 +273,21 @@ selfldr_read(int fd, uint8_t **self, size_t *self_size) {
     return -1;
   }
 
+  if((version = selfldr_version_size(buf, head.file_size))) {
+    if(!(grown = mem_realloc(buf, head.file_size + version))) {
+      mem_free(buf);
+      return -1;
+    }
+    buf = grown;
+
+    if(recv(fd, buf + head.file_size, version, MSG_WAITALL) != version) {
+      mem_free(buf);
+      return -1;
+    }
+  }
+
   *self = buf;
-  *self_size = head.file_size;
+  *self_size = head.file_size + version;
 
   return 0;
 }
