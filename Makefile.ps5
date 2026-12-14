@@ -25,7 +25,7 @@ else
 endif
 
 PLATFORM := ps5
-ELF := build/ps5/elfldr-ps5.elf
+ELF := build/ps5/elfldr_nxg-ps5.elf
 LIB := build/ps5/lib-elfldr.a
 
 CFLAGS := -Wall -Werror -O1

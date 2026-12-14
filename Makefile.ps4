@@ -25,8 +25,8 @@ else
 endif
 
 PLATFORM := ps4
-ELF := build/ps4/elfldr-ps4.elf
-BIN := build/ps4/elfldr-ps4.bin
+ELF := build/ps4/elfldr_nxg-ps4.elf
+BIN := build/ps4/elfldr_nxg-ps4.bin
 LIB := build/ps4/lib-elfldr.a
 
 CFLAGS := -fPIC -Wall -Werror -g -mstackrealign

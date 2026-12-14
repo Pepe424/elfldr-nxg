@@ -17,7 +17,7 @@ along with this program; see the file COPYING. If not, see
 
 #include "asset.h"
 
-INCASSET(elfldr_elf, "build/ps4/elfldr-ps4.elf");
+INCASSET(elfldr_elf, "build/ps4/elfldr_nxg-ps4.elf");
 
 #define MAP_PRIVATE 0x0002
 #define MAP_ANONYMOUS 0x1000

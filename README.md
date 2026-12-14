@@ -1,4 +1,4 @@
-# elfldr
+# elfldr-nxg
 
 This is an ELF loader for PS4 and PS5 systems that have been jailbroken. It runs
 payloads in separate processes, supports SPRX dynamic linking, and resolves
@@ -35,13 +35,13 @@ make PLATFORM=ps5
 ```
 
 Builds go to `build/ps4` and `build/ps5`, with object files in each platform's
-`objects/` directory. PS4 produces `elfldr-ps4.elf`, `elfldr-ps4.bin`, and
-`lib-elfldr.a`; PS5 produces `elfldr-ps5.elf` and `lib-elfldr.a`. The static
+`objects/` directory. PS4 produces `elfldr_nxg-ps4.elf`, `elfldr_nxg-ps4.bin`, and
+`lib-elfldr.a`; PS5 produces `elfldr_nxg-ps5.elf` and `lib-elfldr.a`. The static
 library contains the platform loader, shared loader, and memory helpers. Clean
 with `make PLATFORM=ps4 clean` or `make PLATFORM=ps5 clean`, and format the sources with `make PLATFORM=ps5 format`.
 
 One GitHub Actions workflow builds both consoles using [payload SDK][sdk]
-and uploads separate `elfldr-ps4` and `elfldr-ps5` artifacts so you can download
+and uploads separate `elfldr_nxg-ps4` and `elfldr_nxg-ps5` artifacts so you can download
 the build for your console.
 
 ## Quick-start
@@ -155,4 +155,4 @@ elfldr is licensed under the GPLv3+.
 [webkit]: https://github.com/Cryptogenic/PS5-IPV6-Kernel-Exploit
 [sdk]: https://github.com/ps-payload-dev/sdk
 [ptrace]: https://github.com/ps-payload-dev/lib-ptrace
-[issues]: https://github.com/ps-payload-dev/elfldr/issues/new
+[issues]: https://github.com/ps-payload-dev/elfldr-nxg/issues/new
