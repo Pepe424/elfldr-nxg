@@ -153,6 +153,6 @@ elfldr is licensed under the GPLv3+.
 [ps5-upstream]: https://github.com/ps5-payload-dev/elfldr
 [bdj]: https://github.com/john-tornblom/bdj-sdk/tree/master/samples/ps5-payload-loader
 [webkit]: https://github.com/Cryptogenic/PS5-IPV6-Kernel-Exploit
-[sdk]: https://github.com/ps-payload-dev/sdk
+[sdk]: https://github.com/ps-payload-dev/sdk-nxg
 [ptrace]: https://github.com/ps-payload-dev/lib-ptrace
 [issues]: https://github.com/ps-payload-dev/elfldr-nxg/issues/new
