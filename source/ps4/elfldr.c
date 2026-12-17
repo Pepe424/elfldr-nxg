@@ -880,7 +880,7 @@ elfldr_spawn(const char *cwd, int stdio, char *const argv[],
   }
 
   if(elfldr_set_heap_size(pid, -1)) {
-    LOG_PT_PERROR(pid, "pt_dynlib_process_needed_and_relocate");
+    LOG_PT_PERROR(pid, "elfldr_set_heap_size");
   }
 
   if(!(brkpoint = kernel_dynlib_entry_addr(pid, 0))) {
