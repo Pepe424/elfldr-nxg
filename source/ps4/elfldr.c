@@ -40,6 +40,7 @@ along with this program; see the file COPYING. If not, see
 #include <ps4/klog.h>
 
 
+#include "containers.h"
 #include "elfldr.h"
 #include "log.h"
 #include "mem.h"
@@ -590,6 +591,8 @@ elfldr_rfork_entry(void *arg) {
     LOG_PERROR("sys_budget_set");
     return 0;
   }
+
+  elfldr_leave_app_containers();
 
   if(open("/dev/deci_stdin", O_RDONLY) < 0) {
     LOG_PERROR("open");
