@@ -18,8 +18,6 @@ along with this program; see the file COPYING. If not, see
 
 #include <unistd.h>
 
-#include "log.h"
-
 #define SYS_SET_VM_CONTAINER 0x22f
 #define SYS_DMEM_CONTAINER 0x24a
 

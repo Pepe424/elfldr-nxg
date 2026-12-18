@@ -40,9 +40,9 @@ along with this program; see the file COPYING. If not, see
 #include <ps4/klog.h>
 
 
-#include "containers.h"
 #include "elfldr.h"
 #include "log.h"
+#include "containers.h"
 #include "mem.h"
 #include <ptrace.h>
 

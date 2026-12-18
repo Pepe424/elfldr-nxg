@@ -30,8 +30,8 @@ along with this program; see the file COPYING. If not, see
 #include <sys/user.h>
 #include <sys/wait.h>
 
-#include "containers.h"
 #include "log.h"
+#include "containers.h"
 #include "mem.h"
 #include "selfldr.h"
 
